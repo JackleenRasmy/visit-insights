@@ -1,0 +1,8 @@
+__pycache__/
+*.sqlite3
+.env
+.venv/
+media/
+models/
+demo_source.backup-*.sqlite3
+backups/

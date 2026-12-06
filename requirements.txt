@@ -1,0 +1,12 @@
+Django>=5.1,<5.2
+djangorestframework>=3.15
+django-environ>=0.11
+ollama>=0.4
+pydantic>=2.7
+psycopg2-binary>=2.9   # only needed if APP_DATABASE_URL points to PostgreSQL
+pytest>=8
+pytest-django>=4.9
+# Visit notes from documents and voice recordings
+pypdf>=5.0
+python-docx>=1.1
+faster-whisper>=1.1   # offline speech-to-text (bundles audio decoding, no ffmpeg needed)

@@ -1,0 +1,68 @@
+{% extends "visit_reports/base.html" %}
+{% load visit_ui %}
+{% block title %}Add doctor{% endblock %}
+{% block content %}
+{% if from_visit %}<a class="crumb" href="{% url 'visit_reports:visit_new' %}?{% for k in keep %}doctor={{ k }}&{% endfor %}">← Log a visit</a>{% else %}<a class="crumb" href="{% url 'visit_reports:doctor_list' %}">← Doctors</a>{% endif %}
+<div class="page-head">
+  <div>
+    <h1>Add a <em>doctor</em></h1>
+  </div>
+</div>
+
+<div style="max-width:760px">
+  <form method="post" class="card" data-loading novalidate>
+    {% csrf_token %}
+    {% if from_visit %}<input type="hidden" name="from" value="visit">{% for k in keep %}<input type="hidden" name="keep" value="{{ k }}">{% endfor %}{% endif %}
+    <div class="card-pad">
+      {% if form.non_field_errors and not similar %}<div class="alert alert-warning">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+      {% if exact or similar %}
+      <div class="dup-box">
+        <div class="dup-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+          {% if exact %}Already in the list{% else %}Possible duplicates{% endif %}
+        </div>
+        {% for d in exact|default:similar %}
+        <div class="person dup-row"><span class="avatar">{{ d.doctor_name|initials }}</span>
+          <div><b dir="auto">{{ d.doctor_name }}</b><span dir="auto">{{ d.doctor_specialty|default:"No specialty" }}{% if d.institution %} · {{ d.institution }}{% endif %} · ID {{ d.doctor_id }}</span></div></div>
+        {% endfor %}
+        {% if similar and not exact %}
+        <p class="small" style="margin:10px 0 0;color:var(--red-600)">If this is a different doctor, tick the box below and save again.</p>
+        <label class="check" style="margin-top:8px">{{ form.confirm_different }} This is a different doctor. Add them anyway.</label>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="field {% if form.full_name.errors %}has-error{% endif %}">
+        <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }} <span style="color:var(--bad)">*</span></label>
+        {{ form.full_name }}
+        {% for e in form.full_name.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+      </div>
+
+      <div class="field {% if form.specialty.errors %}has-error{% endif %}">
+        <label for="{{ form.specialty.id_for_label }}">{{ form.specialty.label }} <span style="color:var(--bad)">*</span></label>
+        {{ form.specialty }}
+        <datalist id="specialty-options">{% for s in specialties %}<option value="{{ s }}">{% endfor %}</datalist>
+        {% for e in form.specialty.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+        <div class="field-hint"><span>Pick an existing specialty where possible so reports group correctly.</span></div>
+      </div>
+
+      <div class="field {% if form.institution.errors %}has-error{% endif %}" style="margin-bottom:0">
+        <label for="{{ form.institution.id_for_label }}">{{ form.institution.label }} <span class="muted" style="font-weight:400">(optional)</span></label>
+        {{ form.institution }}
+        <datalist id="institution-options">{% for s in institutions %}<option value="{{ s }}">{% endfor %}</datalist>
+        {% for e in form.institution.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+    <div class="form-actions">
+      <a class="btn btn-outline" href="{% if from_visit %}{% url 'visit_reports:visit_new' %}?{% for k in keep %}doctor={{ k }}&{% endfor %}{% else %}{% url 'visit_reports:doctor_list' %}{% endif %}">Cancel</a>
+      <button type="submit" class="btn btn-primary" data-loading-text="Saving…">
+        <span class="spinner"></span>
+        <svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <span class="btn-label">Add doctor</span>
+      </button>
+    </div>
+  </form>
+
+</div>
+{% endblock %}

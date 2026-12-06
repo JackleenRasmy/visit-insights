@@ -1,0 +1,67 @@
+{% extends "visit_reports/base.html" %}
+{% load visit_ui %}
+{% block title %}{% if is_advisor_view %}My visits{% else %}All visits{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% if is_advisor_view %}My <em>visits</em>{% else %}All <em>visits</em>{% endif %}</h1>
+    <p>{% if is_advisor_view %}Your logged doctor visits and their summary reports.{% else %}Doctor visits logged by all Medical Advisors.{% endif %}</p>
+  </div>
+  {% if is_advisor_view %}
+  <a class="btn btn-primary" href="{% url 'visit_reports:visit_new' %}">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    Log a new visit
+  </a>
+  {% endif %}
+</div>
+
+<div class="card">
+  <form class="toolbar" method="get">
+    <div class="input-wrap">
+      <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" name="q" value="{{ q }}" placeholder="{% if is_advisor_view %}Search by doctor name{% else %}Search doctor or advisor{% endif %}">
+    </div>
+    {% if q %}<a class="btn btn-ghost" href="?">Clear search</a>{% else %}<span class="small muted">{{ visits|length }} visit{{ visits|length|pluralize }}{% if has_next %}+{% endif %}</span>{% endif %}
+  </form>
+
+  {% if visits %}
+  <table class="table">
+    <thead><tr>
+      <th>Doctor</th><th>Visit date</th>{% if not is_advisor_view %}<th>Medical Advisor</th>{% endif %}<th>Notes</th><th>Summary report</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for v in visits %}
+      <tr onclick="location.href='{% url 'visit_reports:visit_detail' v.visit_id %}'">
+        <td><div class="person"><span class="avatar">{{ v.doctor_name|initials|slice:":1" }}</span>
+          <div><span class="doctor-name" dir="auto" style="display:block;color:var(--ink)">{{ v.doctor_name|default:"Unknown doctor" }}{% if v.doctor_count > 1 %} <span class="pill info more-docs">+{{ v.doctor_count|add:"-1" }} more</span>{% endif %}</span><span>{{ v.doctor_specialty|default:"" }}{% if v.doctor_specialty %} · {% endif %}Visit {{ v.visit_id }}</span></div></div></td>
+        <td>{{ v.visit_date|default:"—" }}</td>
+        {% if not is_advisor_view %}<td dir="auto">{{ v.advisor_name|default:"—" }}</td>{% endif %}
+        <td>{% if v.comment_count %}<span class="pill info">{{ v.comment_count }} note{{ v.comment_count|pluralize }}</span>{% else %}<span class="pill live">No notes yet</span>{% endif %}</td>
+        <td>{% if v.latest_report %}<span class="pill ok">Report v{{ v.latest_report.version }}</span>
+            {% elif v.comment_count %}<span class="pill neutral">Ready to generate</span>
+            {% else %}<span class="muted">—</span>{% endif %}</td>
+        <td style="text-align:right"><svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if page > 1 or has_next %}
+  <div class="pager">
+    {% if page > 1 %}<a class="btn btn-outline" href="?q={{ q|urlencode }}&page={{ page|add:'-1' }}">← Previous</a>{% endif %}
+    {% if has_next %}<a class="btn btn-outline" href="?q={{ q|urlencode }}&page={{ page|add:'1' }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="empty">
+    <div class="eicon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
+    {% if q %}
+      <h3>No visits match “{{ q }}”</h3><p>Try a different doctor name.</p>
+    {% else %}
+      <h3>No visits yet</h3>
+      <p>{% if is_advisor_view %}After visiting a doctor, log your notes here to generate a structured summary report.{% else %}No visits have been logged.{% endif %}</p>
+      {% if is_advisor_view %}<a class="btn btn-primary" href="{% url 'visit_reports:visit_new' %}">Log your first visit</a>{% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

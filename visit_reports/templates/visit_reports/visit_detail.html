@@ -1,0 +1,153 @@
+{% extends "visit_reports/base.html" %}
+{% load visit_ui %}
+{% block title %}Visit {{ visit.visit_id }}{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'visit_reports:visit_list' %}">← {% if nav_is_advisor %}My visits{% else %}All visits{% endif %}</a>
+
+<header class="visit-head">
+  <div class="eyebrow">Visit {{ visit.visit_id }}{% if visit.visit_date %} · {{ visit.visit_date }}{% endif %}{% if visit.is_multi_doctor %} · {{ visit.doctors|length }} doctors{% endif %}</div>
+  {% if visit.is_multi_doctor %}
+    <h1 class="multi">{% for d in visit.doctors %}<span class="dn" dir="auto">{{ d.name|name_head }} <em>{{ d.name|name_tail }}</em></span>{% endfor %}</h1>
+    <ul class="doctor-roster">
+      {% for d in visit.doctors %}<li><span class="avatar">{{ d.name|initials|slice:":1" }}</span><span><b dir="auto">{{ d.name }}</b><small dir="auto">{{ d.specialty|default:"No specialty" }}{% if d.institution %} · {{ d.institution }}{% endif %}</small></span></li>{% endfor %}
+    </ul>
+    <div class="meta-line"><span>Medical Advisor · {{ visit.advisor_name|default:"not recorded" }}</span></div>
+  {% else %}
+    <h1 dir="auto">{% if visit.doctor_name %}{{ visit.doctor_name|name_head }} <em>{{ visit.doctor_name|name_tail }}</em>{% else %}Unknown doctor{% endif %}</h1>
+    <div class="meta-line">
+      {% if visit.doctor_specialty %}<span><b>{{ visit.doctor_specialty }}</b></span>{% endif %}
+      {% if visit.institution %}<span>{{ visit.institution }}</span>{% endif %}
+      <span>Medical Advisor · {{ visit.advisor_name|default:"not recorded" }}</span>
+    </div>
+  {% endif %}
+</header>
+
+<div class="grid-2">
+  <!-- Notes -->
+  <section>
+    <div class="notes-head">
+      <h2>Visit notes</h2>
+      <span>{{ visit.comments|length }} note{{ visit.comments|length|pluralize }} · saved notes are permanent</span>
+    </div>
+
+    {% if visit.comments %}
+      {% for c, attachments in notes %}
+      <article class="note">
+        <div class="when">
+          <b>{% if attachments %}{% if attachments.0.kind == "audio" %}Voice{% else %}Document{% endif %}{% else %}Typed{% endif %}</b>
+          {% if c.created_at %}{{ c.created_at|slice:"11:16" }}<br>{{ c.created_at|slice:":10" }}{% else %}Note {{ forloop.counter }}{% endif %}
+        </div>
+        <div>
+          <div class="text" dir="auto">{{ c.text }}</div>
+          {% if attachments %}
+          <div class="note-sources">
+            {% for a in attachments %}
+              {% if a.kind == "audio" %}
+                <span class="audio-source">
+                  <audio controls preload="none" src="{% url 'visit_reports:attachment_file' a.pk %}"></audio>
+                  {% if a.duration_seconds %}<span class="dur">{{ a.duration_seconds|duration }}</span>{% endif %}
+                </span>
+              {% else %}
+                <a class="att-chip link-chip" href="{% url 'visit_reports:attachment_file' a.pk %}" target="_blank" rel="noopener">
+                  <span class="ftype">{% if ".pdf" in a.original_name|lower %}PDF{% elif ".docx" in a.original_name|lower %}DOCX{% else %}FILE{% endif %}</span>
+                  <span class="att-name">{{ a.original_name }}</span><span class="att-meta">{{ a.size_bytes|filesizeformat }}</span>
+                </a>
+              {% endif %}
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    {% else %}
+      <div class="notes-empty">
+        <h3>No notes yet</h3>
+        <p>{% if can_write %}Add your notes about this visit below.{% else %}The Medical Advisor hasn't added notes for this visit.{% endif %}</p>
+      </div>
+    {% endif %}
+
+    {% if can_write %}
+    <form method="post" class="composer" data-loading novalidate>
+      {% csrf_token %}
+      {% include "visit_reports/_note_input.html" with field=form.comment ids_field=form.attachment_ids label="Add a note" visit_id=visit.visit_id %}
+      <div class="composer-actions">
+        <span class="lock-note">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          Notes can't be edited once saved · <span data-counter-for="{{ form.comment.id_for_label }}"></span> · Ctrl+Enter to save
+        </span>
+        <button type="submit" class="btn btn-primary" data-loading-text="Saving…">
+          <span class="spinner"></span>
+          <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="btn-label">Add note</span>
+        </button>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+
+  <!-- Report sheet -->
+  <aside>
+    <div class="sheet-wrap">
+      <div class="sheet">
+        <div class="top">
+          {% if latest %}
+            {% if stale %}<span class="pill live">Outdated · new notes added</span>{% else %}<span class="pill info">Up to date</span>{% endif %}
+          {% elif visit.comments %}<span class="pill neutral">Not generated yet</span>
+          {% else %}<span class="pill neutral">Waiting for notes</span>{% endif %}
+          <img src="{% asset 'visit_reports/clinmax-logo.png' %}" alt="ClinMax">
+        </div>
+
+        <h3>Visit summary</h3>
+        {% if latest %}
+          <div class="when">Report v{{ latest.version }} · {{ latest.created_at|date:"d M Y, H:i" }} · from {{ latest.content.comment_count|default:0 }} note{{ latest.content.comment_count|pluralize }}</div>
+          {% if latest.content.overview %}<p class="lede" dir="auto">{{ latest.content.overview }}</p>{% else %}<div style="height:12px"></div>{% endif %}
+          {% for s in latest.content.sections %}
+            {% if s.items %}
+              <div class="sec"><span class="k">{{ s.title }}</span><p dir="auto">{{ s.items.0.point }}{% if s.items|length > 1 %} <span class="muted">+{{ s.items|length|add:"-1" }} more</span>{% endif %}</p></div>
+            {% else %}
+              <div class="sec np"><span class="k">{{ s.title }}</span><p>Not provided in the notes</p></div>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+          <p class="empty-sheet">{% if visit.comments %}Generate a structured summary from the notes on the left. Missing information will be marked as “Not provided”.{% else %}Add at least one note, then generate a structured summary of this visit.{% endif %}</p>
+        {% endif %}
+
+        <div class="acts">
+          {% if latest %}<a class="btn btn-outline" href="{% url 'visit_reports:report_detail' latest.pk %}">Open full report →</a>{% endif %}
+          {% if can_generate %}
+          <form method="post" action="{% url 'visit_reports:generate' visit.visit_id %}" data-loading style="display:grid;gap:8px">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary" style="width:100%" {% if not visit.comments %}disabled title="Add at least one note first"{% endif %}
+                    data-loading-text="Generating report…">
+              <span class="spinner"></span>
+              <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+              <span class="btn-label">{% if latest %}Regenerate report{% else %}Generate report{% endif %}</span>
+            </button>
+            <p class="hint" data-loading-hint hidden>This usually takes 1–3 minutes. Please keep this page open.</p>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if reports %}
+      <div class="history">
+        <h4>Report history</h4>
+        <ul>
+          {% for r in reports %}
+          <li>
+            <span>{% if r.status == "completed" %}<a href="{% url 'visit_reports:report_detail' r.pk %}">Version {{ r.version }}</a>{% else %}Version {{ r.version }}{% endif %}
+              <span class="d">{{ r.created_at|date:"d M Y, H:i" }}{% if r.created_by %} · {{ r.created_by }}{% endif %}</span></span>
+            {% if r.status == "completed" %}<span class="pill ok">Completed</span>{% else %}<span class="pill bad" title="{{ r.error }}">Failed</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if can_write %}<script src="{% asset 'visit_reports/note_input.js' %}"></script>{% endif %}
+{% endblock %}

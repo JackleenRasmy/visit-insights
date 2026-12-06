@@ -1,0 +1,68 @@
+{% extends "visit_reports/base.html" %}
+{% load visit_ui %}
+{% block title %}Visit summary · Visit {{ report.visit_id }}{% endblock %}
+{% block content %}
+<a class="crumb no-print" href="{% url 'visit_reports:visit_detail' report.visit_id %}">← Visit {{ report.visit_id }}</a>
+
+<div class="page-head no-print">
+  <div>
+    <h1>Visit <em>summary</em></h1>
+    <p>Version {{ report.version }} · generated {{ report.created_at|date:"d M Y, H:i" }}{% if report.created_by %} by {{ report.created_by }}{% endif %}</p>
+  </div>
+  <button class="btn btn-primary" onclick="window.print()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+    Print / Save PDF
+  </button>
+</div>
+
+{% if stale %}<div class="alert alert-warning no-print">New notes have been added to this visit since this report was generated. Regenerate it from the visit page to include them.</div>{% endif %}
+
+<div class="report-wrap">
+<article class="report" id="rep">
+  <header class="report-head">
+    <div>
+      <img src="{% asset 'visit_reports/clinmax-logo.png' %}" alt="ClinMax">
+      <h1>Visit <em>summary</em> report</h1>
+    </div>
+    <div class="ref"><b>Visit {{ report.visit_id }}</b><br>Report v{{ report.version }}<br>{{ report.created_at|date:"d M Y" }}</div>
+  </header>
+
+  <dl class="meta-grid">
+    {% for label, value in header_rows %}
+      <div><dt>{{ label }}</dt><dd dir="auto" {% if value == "Not provided" %}class="np"{% endif %}>{{ value }}</dd></div>
+    {% endfor %}
+  </dl>
+
+  {% if c.overview %}<p class="lede" dir="auto">{{ c.overview }}</p>{% endif %}
+
+  {% for s in c.sections %}
+  <section class="rsec">
+    <h2>{{ s.title }}</h2>
+    <div>
+      {% if s.items %}
+        <ul>{% for i in s.items %}<li dir="auto">{{ i.point }}</li>{% endfor %}</ul>
+      {% else %}
+        <p class="np">Not provided in the advisor's notes.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+
+  {% if c.missing_information %}
+  <section class="missing">
+    <h2>Information not provided</h2>
+    <ul>{% for m in c.missing_information %}<li>{{ m }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {% if c.rejected_items %}
+  <details class="no-print" style="margin-top:18px">
+    <summary class="small muted" style="cursor:pointer">{{ c.rejected_items|length }} AI statement(s) were excluded because they could not be verified against the notes</summary>
+    <ul class="small">{% for r in c.rejected_items %}
+      <li dir="auto" style="margin:6px 0"><b>{{ r.section }}:</b> {{ r.point }}<br><span class="muted">{{ r.reason }}</span></li>
+    {% endfor %}</ul>
+  </details>
+  {% endif %}
+</article>
+</div>
+{% endblock %}

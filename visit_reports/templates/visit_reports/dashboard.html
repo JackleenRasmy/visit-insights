@@ -1,0 +1,138 @@
+{% extends "visit_reports/base.html" %}
+{% load visit_ui %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Visit <em>insights</em></h1>
+    <p>{% if is_advisor_view %}Your visits, notes and reports{% else %}Visits, notes and reports from all Medical Advisors{% endif %} · {{ period_label|lower }}</p>
+  </div>
+  <nav class="period" aria-label="Period">
+    {% for key, label in periods %}<a href="?period={{ key }}" class="{% if key == period %}on{% endif %}" {% if key == period %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+</div>
+
+{% if is_empty %}
+<div class="card empty">
+  <div class="eicon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div>
+  <h3>No visits in this period</h3>
+  <p>{% if is_advisor_view %}Log a visit and the dashboard fills in automatically.{% else %}Choose a longer period, or check back once advisors have logged visits.{% endif %}</p>
+  {% if is_advisor_view %}<a class="btn btn-primary" href="{% url 'visit_reports:visit_new' %}">Log a visit</a>{% else %}<a class="btn btn-outline" href="?period=all">Show all time</a>{% endif %}
+</div>
+{% else %}
+
+<!-- ===== KPI row ===== -->
+<section class="kpis" aria-label="Key figures">
+  <div class="kpi hero">
+    <span class="k-label">Visits</span>
+    <span class="k-value">{{ kpi.visits }}</span>
+    {% if kpi.delta %}
+      <span class="k-delta {% if kpi.delta.up %}up{% elif kpi.delta.down %}down{% endif %}">
+        {% if kpi.delta.up %}▲{% elif kpi.delta.down %}▼{% else %}●{% endif %}
+        {% if kpi.delta.diff == 0 %}Same as{% else %}{{ kpi.delta.abs }}{% if kpi.delta.pct is not None %} ({{ kpi.delta.pct }}%){% endif %} {% if kpi.delta.up %}more than{% else %}fewer than{% endif %}{% endif %} the previous {{ period_label|slice:"5:"|lower }}
+      </span>
+    {% else %}<span class="k-sub">since the first visit</span>{% endif %}
+  </div>
+  <div class="kpi"><span class="k-label">Doctors visited</span><span class="k-value">{{ kpi.doctors }}</span><span class="k-sub">different doctors</span></div>
+  <div class="kpi"><span class="k-label">Notes logged</span><span class="k-value">{{ kpi.notes }}</span><span class="k-sub">typed, documents and voice</span></div>
+  <div class="kpi"><span class="k-label">Key insights</span><span class="k-value">{{ kpi.key_insights }}</span><span class="k-sub">captured in AI reports</span></div>
+  <div class="kpi">
+    <span class="k-label">Visits with a report</span>
+    <span class="k-value">{{ kpi.report_pct }}%</span>
+    <span class="meter" role="img" aria-label="{{ kpi.reported }} of {{ kpi.visits }} visits have a report"><span style="width:{{ kpi.report_pct }}%"></span></span>
+    <span class="k-sub">{{ kpi.reported }} of {{ kpi.visits }} visits</span>
+  </div>
+</section>
+
+<section class="dgrid">
+  <!-- ===== Visits over time ===== -->
+  <article class="card dcard wide">
+    <header><h2>Visits over time</h2><p>Visits per {{ grain }}</p></header>
+    <svg class="chart" viewBox="0 0 {{ timeline.W }} {{ timeline.H }}" role="img" aria-label="Column chart of visits per {{ grain }}">
+      {% for t in timeline.ticks %}
+        <line x1="{{ timeline.left }}" x2="{{ timeline.right }}" y1="{{ t.y }}" y2="{{ t.y }}" class="{% if forloop.first %}axis{% else %}grid{% endif %}"/>
+        <text x="{{ timeline.left|add:'-8' }}" y="{{ t.y }}" class="tick" text-anchor="end" dominant-baseline="middle">{{ t.label }}</text>
+      {% endfor %}
+      {% for c in timeline.cols %}
+        <g class="mark" tabindex="0" data-tip="{{ c.tip }}">
+          <rect x="{{ c.hit_x }}" y="{{ timeline.top }}" width="{{ c.hit_w }}" height="{{ timeline.plot_h }}" class="hit"/>
+          {% if c.path %}<path d="{{ c.path }}" fill="{{ colors.navy }}"/>{% endif %}
+          {% if c.label %}<text x="{{ c.x_mid }}" y="{{ timeline.label_y }}" class="tick" text-anchor="middle">{{ c.label }}</text>{% endif %}
+        </g>
+      {% endfor %}
+      {% if timeline.peak %}<text x="{{ timeline.peak.x_mid }}" y="{{ timeline.peak.y|add:'-8' }}" class="peak" text-anchor="middle">{{ timeline.peak.value }}</text>{% endif %}
+    </svg>
+    <details class="tview"><summary>View as table</summary>
+      <table><thead><tr><th>{{ grain|capfirst }}</th><th class="n">Visits</th></tr></thead>
+      <tbody>{% for label, v in timeline_rows %}<tr><td>{{ label }}</td><td class="n">{{ v }}</td></tr>{% endfor %}</tbody></table>
+    </details>
+  </article>
+
+  <!-- ===== Doctors by specialty (donut) ===== -->
+  <article class="card dcard">
+    <header><h2>Doctors by specialty</h2><p>Doctors visited in the period</p></header>
+    {% include "visit_reports/_donut.html" with d=specialty center_label="doctors" %}
+  </article>
+
+  <!-- ===== Notes by type (donut) ===== -->
+  <article class="card dcard">
+    <header><h2>Notes by type</h2><p>How advisors captured their notes</p></header>
+    {% include "visit_reports/_donut.html" with d=note_types center_label="notes" %}
+  </article>
+
+  <!-- ===== Most visited doctors ===== -->
+  <article class="card dcard">
+    <header><h2>Most visited doctors</h2><p>Number of visits</p></header>
+    {% include "visit_reports/_bars.html" with b=top_doctors unit="visit" %}
+  </article>
+
+  <!-- ===== Report completeness ===== -->
+  <article class="card dcard">
+    <header><h2>Report completeness</h2><p>Share of reports where the notes covered each section</p></header>
+    {% if reports_considered %}
+    <ul class="meters">
+      {% for s in completeness %}
+      <li class="mark" tabindex="0" data-tip="{{ s.label }}: covered in {{ s.have }} of {{ s.of }} reports">
+        <span class="m-name">{{ s.label }}</span>
+        <span class="meter {% if s.pct < 50 %}low{% endif %}"><span style="width:{{ s.pct }}%"></span></span>
+        <span class="m-val">{{ s.pct }}%</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="d-note">Based on the latest report of {{ reports_considered }} visit{{ reports_considered|pluralize }}. Low bars show topics advisors often leave out of their notes.</p>
+    {% else %}<p class="d-empty">No reports generated in this period yet.</p>{% endif %}
+  </article>
+
+  {% if by_advisor %}
+  <!-- ===== Visits by advisor (managers) ===== -->
+  <article class="card dcard">
+    <header><h2>Visits by Medical Advisor</h2><p>Number of visits</p></header>
+    {% include "visit_reports/_bars.html" with b=by_advisor unit="visit" %}
+  </article>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="tip" role="tooltip" hidden></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Hover / keyboard-focus tooltip for every chart mark (values are also in the legends and tables).
+  (function () {
+    var tip = document.querySelector('.tip'); if (!tip) return;
+    function show(el, x, y) { tip.textContent = el.dataset.tip; tip.hidden = false; place(x, y); }
+    function place(x, y) {
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.min(window.innerWidth - w - 8, Math.max(8, x - w / 2)) + 'px';
+      tip.style.top = Math.max(8, y - h - 14) + 'px';
+    }
+    document.querySelectorAll('[data-tip]').forEach(function (el) {
+      el.addEventListener('mousemove', function (e) { show(el, e.clientX, e.clientY); });
+      el.addEventListener('mouseleave', function () { tip.hidden = true; });
+      el.addEventListener('focus', function () { var r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.top); });
+      el.addEventListener('blur', function () { tip.hidden = true; });
+    });
+  })();
+</script>
+{% endblock %}

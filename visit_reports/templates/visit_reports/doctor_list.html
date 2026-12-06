@@ -1,0 +1,48 @@
+{% extends "visit_reports/base.html" %}
+{% load visit_ui %}
+{% block title %}Doctors{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1><em>Doctors</em></h1>
+    <p>The doctors Medical Advisors can select when they log a visit.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'visit_reports:doctor_new' %}">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    Add doctor
+  </a>
+</div>
+
+<div class="card">
+  <form class="toolbar" method="get">
+    <div class="input-wrap">
+      <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search name, specialty or hospital">
+    </div>
+    <span class="small muted">{{ doctors|length }} doctor{{ doctors|length|pluralize }}{% if q %} found{% endif %}</span>
+  </form>
+
+  {% if doctors %}
+  <table class="table static">
+    <thead><tr><th>Doctor</th><th>Specialty</th><th>Hospital / clinic</th></tr></thead>
+    <tbody>
+    {% for d in doctors %}
+      <tr class="{% if d.doctor_id == new_id %}row-new{% endif %}">
+        <td><div class="person"><span class="avatar">{{ d.doctor_name|initials|slice:":1" }}</span>
+          <div><span class="doctor-name" dir="auto" style="display:block;color:var(--ink)">{{ d.doctor_name }}</span><span>ID {{ d.doctor_id }}</span></div></div></td>
+        <td dir="auto">{{ d.doctor_specialty|default:"—" }}</td>
+        <td dir="auto">{{ d.institution|default:"—" }}{% if d.doctor_id == new_id %} <span class="pill ok" style="margin-left:6px">New</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">
+    <div class="eicon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
+    {% if q %}<h3>No doctors match “{{ q }}”</h3><p>Check the spelling, or add the doctor if they're new.</p>
+    {% else %}<h3>No doctors yet</h3><p>Add the doctors your Medical Advisors visit.</p>{% endif %}
+    <a class="btn btn-primary" href="{% url 'visit_reports:doctor_new' %}">Add doctor</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

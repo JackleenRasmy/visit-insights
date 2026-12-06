@@ -1,0 +1,79 @@
+{% load visit_ui %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Visits{% endblock %} · {{ brand_name }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&family=Noto+Naskh+Arabic:wght@400;500&display=swap">
+<link rel="stylesheet" href="{% asset 'visit_reports/app.css' %}">
+{% block head %}{% endblock %}
+</head>
+<body>
+{% with url_name=request.resolver_match.url_name %}
+<header class="topbar">
+  <a class="brand" href="{% url 'visit_reports:dashboard' %}" aria-label="{{ brand_name }} dashboard">
+    <img src="{% asset 'visit_reports/clinmax-logo.png' %}" alt="ClinMax">
+    <span class="product">{{ brand_name }}</span>
+  </a>
+  <nav class="nav">
+    <a href="{% url 'visit_reports:dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
+    <a href="{% url 'visit_reports:visit_list' %}" class="{% if url_name == 'visit_list' or url_name == 'visit_detail' or url_name == 'report_detail' %}active{% endif %}">{% if nav_is_advisor %}My visits{% else %}All visits{% endif %}</a>
+    {% if nav_is_advisor %}<a href="{% url 'visit_reports:visit_new' %}" class="{% if url_name == 'visit_new' %}active{% endif %}">Log a visit</a>{% endif %}
+    {% if nav_can_manage_doctors %}<a href="{% url 'visit_reports:doctor_list' %}" class="{% if url_name == 'doctor_list' or url_name == 'doctor_new' %}active{% endif %}">Doctors</a>{% endif %}
+  </nav>
+  {% if user.is_authenticated %}
+  <details class="usermenu">
+    <summary>
+      <span class="avatar">{{ nav_initials|slice:":1" }}</span>
+      <span class="who"><b>{{ nav_display_name }}</b><span>{{ nav_role }}</span></span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9EA2B6" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <div class="menu">
+      {% if user.is_staff %}<a href="{% url 'admin:index' %}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Administration</a><hr>{% endif %}
+      <form method="post" action="{% url 'visit_reports:logout' %}">{% csrf_token %}
+        <button type="submit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button>
+      </form>
+    </div>
+  </details>
+  {% endif %}
+</header>
+{% endwith %}
+
+<main class="container">
+  {% for m in messages %}
+    <div class="alert alert-{% if m.tags == 'error' %}error{% elif m.tags == 'success' %}success{% elif m.tags == 'warning' %}warning{% else %}info{% endif %}" role="status">{{ m }}</div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+
+<script>
+  // Close the user menu when clicking elsewhere
+  document.addEventListener('click', function (e) {
+    document.querySelectorAll('details.usermenu[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+  });
+  // Buttons with data-loading show a spinner and block double submission
+  document.querySelectorAll('form[data-loading]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      setTimeout(function () {
+        if (e.defaultPrevented) return;  // another handler blocked this submit
+        var b = f.querySelector('button[type=submit]'); if (!b) return;
+        b.disabled = true; b.classList.add('loading');
+        var l = b.querySelector('.btn-label');
+        if (l && b.dataset.loadingText) l.textContent = b.dataset.loadingText;
+        var h = f.querySelector('[data-loading-hint]'); if (h) h.hidden = false;
+      }, 0);
+    });
+  });
+  // Live character counters
+  document.querySelectorAll('textarea').forEach(function (t) {
+    var c = document.querySelector('[data-counter-for="' + t.id + '"]'); if (!c) return;
+    var upd = function () { var n = t.value.length; c.textContent = n.toLocaleString() + ' character' + (n === 1 ? '' : 's'); };
+    t.addEventListener('input', upd); upd();
+    t.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') t.form.requestSubmit(); });
+  });
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

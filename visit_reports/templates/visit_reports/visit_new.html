@@ -1,0 +1,134 @@
+{% extends "visit_reports/base.html" %}
+{% load visit_ui %}
+{% block title %}Log a visit{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'visit_reports:visit_list' %}">← My visits</a>
+<div class="page-head">
+  <div>
+    <h1>Log a <em>visit</em></h1>
+    <p>Record what happened during the visit. Your notes are the only source for the AI summary report.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <form method="post" class="card" data-loading novalidate>
+    {% csrf_token %}
+    <div class="card-pad">
+      {% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+      <div class="field {% if form.doctors.errors %}has-error{% endif %}">
+        <label class="label" id="doctors-label">Doctors <span class="req">*</span></label>
+        <div class="doc-picker" data-doc-picker>
+          <div class="dp-selected" data-dp-selected aria-live="polite">
+            <span class="dp-empty" data-dp-empty>No doctor selected yet. Select one or more doctors who took part in this visit.</span>
+          </div>
+          <div class="input-wrap dp-search">
+            <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" data-dp-filter placeholder="Search by name, specialty or hospital" autocomplete="off" aria-label="Search doctors">
+          </div>
+          <div class="dp-list" role="group" aria-labelledby="doctors-label">
+            {% for d in doctors %}
+            <label class="dp-item" data-search="{{ d.doctor_name|lower }} {{ d.doctor_specialty|default:''|lower }} {{ d.institution|default:''|lower }}">
+              <input type="checkbox" name="{{ form.doctors.html_name }}" value="{{ d.doctor_id }}" data-name="{{ d.doctor_name }}" {% if d.doctor_id in selected_doctors %}checked{% endif %}>
+              <span class="avatar">{{ d.doctor_name|initials|slice:":1" }}</span>
+              <span class="dp-text"><b dir="auto">{{ d.doctor_name }}</b><small dir="auto">{{ d.doctor_specialty|default:"No specialty" }}{% if d.institution %} · {{ d.institution }}{% endif %}</small></span>
+              <span class="dp-tick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+            </label>
+            {% empty %}
+            <div class="dp-none">There are no doctors in the list yet.</div>
+            {% endfor %}
+            <div class="dp-none" data-dp-none hidden>No doctors match your search.</div>
+          </div>
+        </div>
+        {% for e in form.doctors.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+        <div class="field-hint"><span>For a meeting with several doctors, select all of them: it is saved as one visit with one report.</span>
+          <span>Not in the list? <a href="{% url 'visit_reports:doctor_new' %}?from=visit" data-add-doctor>Add a new doctor</a></span></div>
+      </div>
+
+      <div class="field {% if form.visit_date.errors %}has-error{% endif %}" style="max-width:260px">
+        <label for="{{ form.visit_date.id_for_label }}">Visit date <span style="color:var(--bad)">*</span></label>
+        <input type="date" name="{{ form.visit_date.html_name }}" id="{{ form.visit_date.id_for_label }}"
+               value="{{ form.visit_date.value|date:'Y-m-d'|default:form.visit_date.value|default:'' }}" max="{{ form.visit_date.field.widget.attrs.max }}" required>
+        {% for e in form.visit_date.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+      </div>
+
+      <div class="field" style="margin-bottom:0">
+        {% include "visit_reports/_note_input.html" with field=form.comment ids_field=form.attachment_ids label="Visit notes" %}
+        <div class="field-hint">
+          <span>Type, upload a Word/PDF document, or record your voice, in English or Arabic.</span>
+          <span data-counter-for="{{ form.comment.id_for_label }}"></span>
+        </div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <a class="btn btn-outline" href="{% url 'visit_reports:visit_list' %}">Cancel</a>
+      <button type="submit" class="btn btn-primary" data-loading-text="Saving…">
+        <span class="spinner"></span>
+        <svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <span class="btn-label">Save visit</span>
+      </button>
+    </div>
+  </form>
+
+  <aside>
+    <div class="card card-pad" style="background:rgba(255,255,255,.7)">
+      <h2 class="side-title">What makes a <em style="color:var(--navy)">complete</em> report</h2>
+      <ul class="tips">
+        <li><span class="n">1</span><span><b>Topics discussed</b>: what you talked about with the doctor.</span></li>
+        <li><span class="n">2</span><span><b>Products</b>: which products you presented and what was said about each.</span></li>
+        <li><span class="n">3</span><span><b>Doctor's feedback</b>: opinions, questions, concerns, objections.</span></li>
+        <li><span class="n">4</span><span><b>Insights</b>: prescribing habits, patient profile, competitor products.</span></li>
+        <li><span class="n">5</span><span><b>Observations</b>: clinic setting, samples or materials left.</span></li>
+        <li><span class="n">6</span><span><b>Next steps</b>: what was agreed, by whom and when.</span></li>
+      </ul>
+      <p class="small muted" style="margin:16px 0 0">Anything you leave out is marked as <i>“Not provided”</i> in the report. The AI never fills gaps with guesses.</p>
+    </div>
+    <div class="alert alert-info" style="margin-top:16px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <div>Saved notes are permanent records and can't be edited. Documents and recordings are converted to text so you can review and correct it <b>before</b> saving. The original file is kept with the note.</div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% load visit_ui %}<script src="{% asset 'visit_reports/note_input.js' %}"></script>
+<script>
+  // Multi-doctor picker: search filter, removable chips, and keep the selection when adding a new doctor.
+  (function () {
+    var root = document.querySelector('[data-doc-picker]'); if (!root) return;
+    var boxes = Array.prototype.slice.call(root.querySelectorAll('input[type=checkbox]'));
+    var chips = root.querySelector('[data-dp-selected]'), empty = root.querySelector('[data-dp-empty]');
+    var filter = root.querySelector('[data-dp-filter]'), none = root.querySelector('[data-dp-none]');
+    var addLink = document.querySelector('[data-add-doctor]'), addBase = addLink && addLink.getAttribute('href');
+
+    function render() {
+      chips.querySelectorAll('.dp-chip, .dp-count').forEach(function (c) { c.remove(); });
+      var picked = boxes.filter(function (b) { return b.checked; });
+      empty.hidden = picked.length > 0;
+      picked.forEach(function (b, i) {
+        var c = document.createElement('span');
+        c.className = 'dp-chip';
+        c.innerHTML = '<span class="dp-chip-name"></span><button type="button" aria-label="Remove">×</button>';
+        c.querySelector('.dp-chip-name').textContent = b.dataset.name;
+        c.querySelector('button').addEventListener('click', function () { b.checked = false; render(); });
+        chips.appendChild(c);
+      });
+      if (picked.length > 1) {
+        var n = document.createElement('span'); n.className = 'dp-count';
+        n.textContent = picked.length + ' doctors · one shared visit'; chips.appendChild(n);
+      }
+      if (addLink) addLink.setAttribute('href', addBase + picked.map(function (b) { return '&keep=' + encodeURIComponent(b.value); }).join(''));
+    }
+    boxes.forEach(function (b) { b.addEventListener('change', render); });
+    if (filter) filter.addEventListener('input', function () {
+      var q = filter.value.trim().toLowerCase(), shown = 0;
+      root.querySelectorAll('.dp-item').forEach(function (it) {
+        var hit = !q || it.dataset.search.indexOf(q) !== -1; it.hidden = !hit; if (hit) shown++;
+      });
+      if (none) none.hidden = shown > 0;
+    });
+    render();
+  })();
+</script>
+{% endblock %}

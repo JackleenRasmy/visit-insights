@@ -1,0 +1,85 @@
+{% load visit_ui %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · {{ brand_name }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&family=Noto+Naskh+Arabic:wght@400;500&display=swap">
+<link rel="stylesheet" href="{% asset 'visit_reports/app.css' %}">
+</head>
+<body>
+<div class="auth">
+
+  <section class="auth-hero">
+    <div class="brand">
+      <img src="{% asset 'visit_reports/clinmax-logo.png' %}" alt="ClinMax">
+      <span class="product">{{ brand_name }}</span>
+    </div>
+    <div>
+      <h1>Notes become<br><em>clarity</em><span class="dot">.</span></h1>
+      <p class="sub">Type, upload or speak your visit notes. A careful summary is prepared from what you wrote, and nothing else.</p>
+    </div>
+    <div class="auth-stats">
+      <div><b>3 ways</b>to capture a visit</div>
+      <div><b>2 languages</b>Arabic and English</div>
+      <div><b>100%</b>checked against your notes</div>
+    </div>
+  </section>
+
+  <main class="auth-side">
+    <div class="auth-card">
+      <img src="{% asset 'visit_reports/clinmax-logo.png' %}" alt="ClinMax">
+      <h2>Welcome back</h2>
+      <p class="sub">Sign in to continue to your visits.</p>
+
+      {% if form.non_field_errors %}
+        <div class="alert alert-error" role="alert">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          <div>{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
+        </div>
+      {% elif request.GET.next and not user.is_authenticated %}
+        <div class="alert alert-info">Please sign in to continue.</div>
+      {% endif %}
+
+      <form method="post" novalidate onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.classList.add('loading')">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <div class="field {% if form.username.errors %}has-error{% endif %}">
+          <label for="{{ form.username.id_for_label }}">Username</label>
+          <div class="input-wrap">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            {{ form.username }}
+          </div>
+          {% for e in form.username.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="field {% if form.password.errors %}has-error{% endif %}">
+          <label for="{{ form.password.id_for_label }}">Password</label>
+          <div class="input-wrap">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            {{ form.password }}
+            <button type="button" class="toggle-pw" aria-label="Show password"
+              onclick="var i=document.getElementById('{{ form.password.id_for_label }}');var s=i.type==='password';i.type=s?'text':'password';this.textContent=s?'Hide':'Show';">Show</button>
+          </div>
+          {% for e in form.password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="auth-row">
+          <label class="check">{{ form.remember_me }} Keep me signed in</label>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+          <span class="spinner"></span>
+          Sign in
+        </button>
+      </form>
+
+      <div class="auth-help">Forgot your password or need an account?<br>Please contact your system administrator.</div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

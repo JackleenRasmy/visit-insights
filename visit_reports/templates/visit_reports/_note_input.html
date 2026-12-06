@@ -1,0 +1,87 @@
+{% load visit_ui %}
+{% comment %}
+  Note input with three ways to enter a visit note: type it, upload a Word/PDF document, or record voice.
+  Documents and recordings are converted to text, which lands in the textarea for the advisor to review
+  and edit before saving. Params: field (comment), ids_field (attachment_ids), label, visit_id (optional),
+  draft_attachments, rows.
+{% endcomment %}
+<div class="note-input" data-extract-url="{% url 'visit_reports:note_source_extract' %}" data-visit-id="{{ visit_id|default:'' }}"
+     data-audio-max-seconds="{{ audio_max_seconds }}">
+  <label class="label ni-label" for="{{ field.id_for_label }}">{{ label }} <span style="color:var(--bad)">*</span></label>
+  <p class="ni-hint">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+    <span>You can combine them. Type, upload and record; everything is added to the notes below.</span>
+  </p>
+  <div class="methods" role="tablist" aria-label="Ways to add to your notes">
+    <button type="button" class="seg-btn method active" data-mode="text" role="tab" aria-selected="true">
+      <span class="m-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+      <span class="m-text"><b>Type notes</b><small>Write directly</small></span>
+    </button>
+    <button type="button" class="seg-btn method" data-mode="document" role="tab" aria-selected="false">
+      <span class="m-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg></span>
+      <span class="m-text"><b>Upload document</b><small>Word or PDF file</small></span>
+      <span class="m-count" data-count-for="document" hidden></span>
+    </button>
+    <button type="button" class="seg-btn method" data-mode="voice" role="tab" aria-selected="false">
+      <span class="m-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></span>
+      <span class="m-text"><b>Record voice</b><small>Speak, we transcribe</small></span>
+      <span class="m-count" data-count-for="audio" hidden></span>
+    </button>
+  </div>
+
+  <!-- Document upload -->
+  <div class="ni-panel" data-panel="document" hidden>
+    <label class="dropzone" data-dropzone>
+      <input type="file" hidden data-file="document"
+             accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+      <span class="dz-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg></span>
+      <span><b>Drop a Word or PDF file here</b> or <span class="link">browse your files</span></span>
+      <small class="muted">.docx, .pdf or .txt · up to {{ document_max_mb }} MB · the text is extracted for you to review</small>
+    </label>
+  </div>
+
+  <!-- Voice recording -->
+  <div class="ni-panel" data-panel="voice" hidden>
+    <div class="recorder">
+      <button type="button" class="rec-btn" data-rec-toggle aria-label="Start recording">
+        <svg class="i-mic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
+        <svg class="i-stop" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </button>
+      <div class="rec-info">
+        <div class="rec-status" data-rec-status>Tap the microphone and describe your visit in Arabic or English.</div>
+        <div class="rec-line"><span class="rec-time" data-rec-time>00:00</span><span class="rec-meter"><span data-rec-level></span></span>
+          <span class="small muted">max {{ audio_max_minutes }} min</span></div>
+      </div>
+    </div>
+    <div class="rec-review" data-rec-review hidden>
+      <audio controls data-rec-audio></audio>
+      <div class="rec-actions">
+        <button type="button" class="btn btn-outline" data-rec-discard>Record again</button>
+        <button type="button" class="btn btn-primary" data-rec-transcribe>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h7"/></svg>Convert to text</button>
+      </div>
+    </div>
+    <div class="rec-alt">Recorded on your phone? <label class="link">Upload an audio file<input type="file" hidden data-file="audio"
+         accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm,.aac,.amr,.3gp"></label> (up to {{ audio_max_mb }} MB)</div>
+  </div>
+
+  <div class="ni-progress" data-progress hidden><span class="spinner dark"></span><span data-progress-text>Working…</span></div>
+  <div class="alert alert-error" data-error hidden></div>
+
+  <div class="ni-attachments" data-attachments>
+    {% for a in draft_attachments %}
+      <span class="att-chip" data-id="{{ a.pk }}" data-kind="{{ a.kind }}" data-discard-url="{% url 'visit_reports:note_source_discard' a.pk %}">
+        {% if a.kind == "audio" %}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
+        {% else %}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>{% endif %}
+        <span class="att-name">{{ a.original_name }}</span>
+        <button type="button" class="att-x" data-remove aria-label="Remove">×</button>
+      </span>
+    {% endfor %}
+  </div>
+
+  <div class="alert alert-warning ni-review" data-review hidden></div>
+
+  <div class="{% if field.errors %}has-error{% endif %}">{{ field }}</div>
+  {% for e in field.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+  {{ ids_field }}
+</div>

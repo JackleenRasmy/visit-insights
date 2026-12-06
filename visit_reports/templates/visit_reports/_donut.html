@@ -1,0 +1,19 @@
+{% comment %}Donut: d = dashboard._donut(...) result; center_label = word under the total.{% endcomment %}
+{% if d.total %}
+<div class="donut">
+  <svg viewBox="0 0 180 180" class="donut-svg" role="img" aria-label="Donut chart: {% for s in d.legend %}{{ s.label }} {{ s.value }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+    {% for s in d.segments %}<path d="{{ s.path }}" fill="{{ s.color }}" class="mark seg" tabindex="0" data-tip="{{ s.tip }}" fill-rule="evenodd"/>{% endfor %}
+    <text x="90" y="86" text-anchor="middle" class="d-total">{{ d.total }}</text>
+    <text x="90" y="106" text-anchor="middle" class="d-cap">{{ center_label }}</text>
+  </svg>
+  <ul class="legend">
+    {% for s in d.legend %}
+    <li class="{% if not s.value %}zero{% endif %}"><i style="background:{{ s.color }}"></i><span class="l-name" dir="auto">{{ s.label }}</span><span class="l-val">{{ s.value }}</span><span class="l-pct">{{ s.pct }}%</span></li>
+    {% endfor %}
+  </ul>
+</div>
+<details class="tview"><summary>View as table</summary>
+  <table><thead><tr><th>Category</th><th class="n">Count</th><th class="n">Share</th></tr></thead>
+  <tbody>{% for s in d.legend %}<tr><td dir="auto">{{ s.label }}</td><td class="n">{{ s.value }}</td><td class="n">{{ s.pct }}%</td></tr>{% endfor %}</tbody></table>
+</details>
+{% else %}<p class="d-empty">Nothing to show for this period.</p>{% endif %}

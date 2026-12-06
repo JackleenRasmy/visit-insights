@@ -1,0 +1,10 @@
+{% extends "visit_reports/base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block content %}
+<div class="card empty" style="max-width:600px;margin:48px auto">
+  <div class="eicon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+  <h3>You don't have access to this page</h3>
+  <p>{{ exception|default:"This visit belongs to another Medical Advisor." }}</p>
+  <a class="btn btn-primary" href="{% url 'visit_reports:visit_list' %}">Back to visits</a>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% comment %}Ranked horizontal bars: b = dashboard._ranked(...) result; unit = "visit".{% endcomment %}
+{% if b.rows %}
+<ul class="hbars">
+  {% for r in b.rows %}
+  <li class="mark" tabindex="0" data-tip="{{ r.label }}: {{ r.value }} {{ unit }}{{ r.value|pluralize }}">
+    <span class="h-name" dir="auto">{{ r.label }}{% if r.sub %}<small>{{ r.sub }}</small>{% endif %}</span>
+    <span class="h-track"><span class="h-bar" style="width:{{ r.width }}%"></span><span class="h-val">{{ r.value }}</span></span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="d-empty">Nothing to show for this period.</p>{% endif %}
